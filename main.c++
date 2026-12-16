@@ -10,21 +10,28 @@
 
 using namespace std;
 
+// Margens da area onde as bolas podem se mover.
 int offsetX = 50;
 int offsetY = 10;
 
+// Parametros fisicos e tamanho das celulas da grade.
 const float Gravity = 100;
 const float Floor = ScreenY-offsetY;
 const float Fricton = 0.5;
 const float GridTam = 20;
 
-const int quantGridX = (ScreenX-2*offsetX)/GridTam;
-const int quantGridY = (ScreenY-2*offsetY)/GridTam;
+// Quantidade de celulas da grade nos eixos X e Y.
+const int quantGridX = ceil((ScreenX-2*offsetX)/GridTam);
+const int quantGridY = ceil((ScreenY-2*offsetY)/GridTam);
 
+// true usa a grade para procurar colisores; false testa todos os pares.
+bool Config = 1; //1 = usando Grid : 0 = teste todas 
+
+// Guarda os dados de movimento e desenho de uma bola.
 class Ball
 {
     public:
-    int ID;
+    size_t ID;
     Vector2 pos;
     Vector2 vel;
     Vector2 acel;
@@ -46,12 +53,16 @@ class Ball
     }
 };
 
+// Balls guarda as bolas; BallGrid[y][x] guarda seus IDs por celula.
 vector<Ball> Balls;
-//Ball *GridList[20][40];
+vector<vector<vector<size_t>>> BallGrid(quantGridY, vector<vector<size_t>>(quantGridX));
 
+
+// Cria bolas aleatorias ou na posicao atual do mouse.
 void CreateBalls(int quant, int createMouse)
 {
-    for(int i=1;i<=quant;i++)
+    static size_t ID=0;
+    for(int i=0;i<=quant;i++)
     {
         float x;
         float y;
@@ -65,15 +76,15 @@ void CreateBalls(int quant, int createMouse)
             x = GetRandomValue(offsetX,ScreenX-offsetX-radius);
             y = GetRandomValue(offsetY,Floor-radius); 
         }
-        
         float velx = GetRandomValue(-150,150);
         float vely = 0;
-        Balls.emplace_back(i,x,y,velx,vely,radius);
+        Balls.emplace_back(ID,x,y,velx,vely,radius);
+        ID++;
     }
 }
 
 
-
+// Aplica o impulso da colisao e separa as bolas quando estao sobrepostas.
 void resolveColision(Ball &obj1,Ball &obj2,float dx,float dy,float dist,float radius)
 {
     float nx = dx / dist; //normalX
@@ -108,6 +119,7 @@ void resolveColision(Ball &obj1,Ball &obj2,float dx,float dy,float dist,float ra
     
 }
 
+// Verifica a distancia entre duas bolas e resolve a colisao se houver contato.
 void CheckColision(Ball &obj1,Ball &obj2)
 {
     if(obj1.pos.x==obj2.pos.x && obj1.pos.y==obj2.pos.y)
@@ -126,36 +138,36 @@ void CheckColision(Ball &obj1,Ball &obj2)
     }
 }
 
-vector<Ball*> buscaBallsGrid(vector<Ball> &ball, Vector2 grid)
-{
-    vector<Ball*> encontrados;
 
-    for(Ball &obj : ball)
-    {
-        if(FloatEquals(obj.Grid.x,grid.x) && FloatEquals(obj.Grid.y,grid.y))
-        {
-            encontrados.emplace_back(&obj);
-        }
-    }
-    return encontrados;
-}
-
+// Procura possiveis colisores na celula da bola e nas celulas vizinhas.
 void checkColisionGrid(Ball& ball1)
 {
     for(int dx=-1;dx<=1;dx++)
     {
         for(int dy=-1;dy<=1;dy++)
         {
-            Vector2 grid = {float(ball1.Grid.x+dx),float(ball1.Grid.y+dy)};
-            vector<Ball*> encontrados = buscaBallsGrid(Balls,grid);
-            for(Ball* ball2 : encontrados)
+            int gridX = static_cast<int>(ball1.Grid.x) + dx;
+            int gridY = static_cast<int>(ball1.Grid.y) + dy;
+            
+            if(gridX < 0 || gridX >=quantGridX || 
+               gridY < 0 || gridY >= quantGridY)
             {
-                CheckColision(ball1,*ball2);
+                // Ignora vizinhos fora da grade para evitar acesso invalido.
+                continue;
+            }
+
+            const vector<size_t>& encontrados = BallGrid[gridY][gridX];
+            
+            for(size_t i : encontrados)
+            {
+                Ball &ball2 = Balls[i];
+                CheckColision(ball1,ball2);
             }
         }
     }
 }
 
+// Alternativa simples: testa cada par de bolas uma unica vez.
 void checkColisonAll()
 {
     for(size_t i = 0; i < Balls.size();i++)
@@ -167,17 +179,29 @@ void checkColisonAll()
     }
 }
 
-void checkGridPos(Ball &ball)
+// Converte a posicao da tela em coordenadas de celula e registra o ID.
+void checkGridPos(Ball& ball)
 {
 
     float relativeX = ball.pos.x-offsetX;
     float relativeY = ball.pos.y-offsetY;
 
-    ball.Grid.x = static_cast<int>(floor(relativeX/GridTam));
-    ball.Grid.y = static_cast<int>(floor(relativeY/GridTam));
-    //GridList[int(ball.Grid.y)][int(ball.Grid.x)] = &ball; 
+    int gridX = static_cast<int>(floor(relativeX / GridTam));
+    int gridY = static_cast<int>(floor(relativeY / GridTam));
+
+    ball.Grid.x = static_cast<float>(gridX);
+    ball.Grid.y = static_cast<float>(gridY);
+
+    if (gridX < 0 || gridX >= quantGridX ||
+        gridY < 0 || gridY >= quantGridY)
+    {
+        return;
+    }
+
+    BallGrid[gridY][gridX].push_back(ball.ID);
 }
 
+// Atualiza movimento, limites da tela e posicao de cada bola na grade.
 void UpdatePhysics(float dt)
 {
     for(Ball& ball : Balls)
@@ -215,22 +239,41 @@ void UpdatePhysics(float dt)
         checkGridPos(ball);
     }
 
-
-    checkColisonAll();
-    //for(Ball &obj : Balls){ checkColisionGrid(obj); }
+    // Escolhe entre a busca otimizada pela grade e o teste de todos os pares.
+    if(Config == true)
+    {
+        for(Ball &obj : Balls){ checkColisionGrid(obj); }
+    }else{
+        checkColisonAll();
+    }
 
 }
 
+// Esvazia as celulas antes de reconstruir a grade no proximo subpasso.
+void CleanBallGrid()
+{
+    for(auto& linha : BallGrid)
+    {
+        for(auto& celula : linha)
+        {
+            celula.clear();
+        }
+    }
+}
+
+// Divide o tempo do quadro em passos menores para atualizar a simulacao.
 void UpdatePhysicsSubSteps(float dt, int subSteps)
 {
     float Subdt = dt/float(subSteps);
     
     for(int i = subSteps;i--;)
     {
+        CleanBallGrid();
         UpdatePhysics(Subdt);
     }
 }
 
+// Desenha todas as bolas usando suas posicoes e cores.
 void DrawCircleInScreen()
 {
     for(const Ball& ball : Balls)
@@ -242,10 +285,12 @@ void DrawCircleInScreen()
             //ball.ID==1 ? BLACK : ball.color
             ball.color
         );
+
     }
     
 }
 
+// Desenha as linhas que delimitam as celulas da grade.
 void DrawGrid()
 {
     int quantGridX = (ScreenX-2*offsetX)/GridTam;
@@ -260,13 +305,16 @@ void DrawGrid()
     }
 }
 
+// Mostra informacoes da simulacao na tela.
 void DrawScene(int FPS)
 {
     DrawRectangle(0,static_cast<int>(Floor),ScreenX,ScreenY-static_cast<int>(Floor),DARKGRAY);
     DrawText(TextFormat("FPS: %i",FPS), 10,10,20, BLACK);
     DrawText(TextFormat("Objetos: %i",static_cast<int>(Balls.size())),110,10,20,BLACK);
+    DrawText(TextFormat("Config: %s", Config==true ? "GRID" : "ALL"),10,30,20,BLACK);
 }
 
+// Opcionalmente cria uma bola quando a taxa de quadros passa de 60.
 void CreateBall60(int FPS)
 {
     if(FPS>60)
@@ -275,11 +323,28 @@ void CreateBall60(int FPS)
     }
 }
 
+// Controles visuais de depuracao: 1 mostra a grade e 3 as coordenadas.
+void DebugRenders()
+{
+    static bool toggle1 = false;
+    static bool toggle2 = false;
+    static bool toggle3 = false;
+
+    if(IsKeyPressed(KEY_ONE)) toggle1 = !toggle1;
+    if(IsKeyPressed(KEY_TWO)) toggle2 = !toggle2;
+    if(IsKeyPressed(KEY_THREE)) toggle3 = !toggle3;
+
+    if(toggle1) DrawGrid();
+    //if(toggle2) 
+    if(toggle3){for(const Ball& ball : Balls){DrawText(TextFormat("%d;%d",static_cast<int>(ball.Grid.y),static_cast<int>(ball.Grid.x)),ball.pos.x,ball.pos.y,10,BLACK);}}
+}
+
+// Inicializa a janela e executa atualizacao, entrada e desenho a cada quadro.
 int main()
 {
     InitWindow(ScreenX,ScreenY,"fisica bolistica");
 
-    //CreateBalls(Quant,0);
+    CreateBalls(Quant,0);
 
     while(!WindowShouldClose())
     {
@@ -287,19 +352,24 @@ int main()
         float DT = GetFrameTime();
         UpdatePhysicsSubSteps(DT,5);
 
-        CreateBall60(FPS);
+        //CreateBall60(FPS);
 
+        // ESPACO cria uma bola no mouse; ENTER alterna o metodo de colisao.
         if(IsKeyPressed(KEY_SPACE))
         {
             CreateBalls(1,1);
         }
-        
+        if(IsKeyPressed(KEY_ENTER))
+        {
+            Config==true ? Config=false :Config=true;
+        }
 
         BeginDrawing();
         ClearBackground(WHITE);
         DrawCircleInScreen();
         DrawScene(FPS);
-        //DrawGrid();
+        DebugRenders();
+        //DrawText("teste1",ScreenX/2,ScreenY/2,30,BLACK);
         EndDrawing();   
     }
     CloseWindow();
