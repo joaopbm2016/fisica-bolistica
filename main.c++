@@ -27,6 +27,8 @@ const int quantGridY = ceil((ScreenY-2*offsetY)/GridTam);
 // true usa a grade para procurar colisores; false testa todos os pares.
 bool Config = 1; //1 = usando Grid : 0 = teste todas 
 
+bool CreateMode = 1; // 1 = criar Quant de bolas; 0 = criar ate 60 fps
+
 // Guarda os dados de movimento e desenho de uma bola.
 class Ball
 {
@@ -39,6 +41,7 @@ class Ball
     float radius;
     Color color = RED;
     
+    // Constroi uma bola com posicao, velocidade e raio informados.
     Ball(int _ID,float _x,float _y,float _velx,float _vely,float _radius)
     {
         ID=_ID;
@@ -57,11 +60,11 @@ class Ball
 vector<Ball> Balls;
 vector<vector<vector<size_t>>> BallGrid(quantGridY, vector<vector<size_t>>(quantGridX));
 
+static size_t ID=0;
 
 // Cria bolas aleatorias ou na posicao atual do mouse.
 void CreateBalls(int quant, int createMouse)
 {
-    static size_t ID=0;
     for(int i=0;i<=quant;i++)
     {
         float x;
@@ -87,11 +90,16 @@ void CreateBalls(int quant, int createMouse)
 // Aplica o impulso da colisao e separa as bolas quando estao sobrepostas.
 void resolveColision(Ball &obj1,Ball &obj2,float dx,float dy,float dist,float radius)
 {
-    float nx = dx / dist; //normalX
-    float ny = dy / dist; //normalY
-    float dsx = obj1.vel.x - obj2.vel.x; //diferença de velocidadeX
-    float dsy = obj1.vel.y - obj2.vel.y; //diferença de velocidadeY
-    float dot = (dsx * nx) + (dsy * ny); //formula DOT
+    // Vetor normal entre os centros das duas bolas.
+    float nx = dx / dist;
+    float ny = dy / dist;
+
+    // Diferenca relativa das velocidades.
+    float dsx = obj1.vel.x - obj2.vel.x;
+    float dsy = obj1.vel.y - obj2.vel.y;
+
+    // Produto escalar usado para decidir o sentido do impulso.
+    float dot = (dsx * nx) + (dsy * ny);
     
     if(dot>=0)
     {
@@ -282,7 +290,6 @@ void DrawCircleInScreen()
             static_cast<int>(ball.pos.x),
             static_cast<int>(ball.pos.y),
             ball.radius,
-            //ball.ID==1 ? BLACK : ball.color
             ball.color
         );
 
@@ -305,6 +312,20 @@ void DrawGrid()
     }
 }
 
+void SHowGridPos()
+{
+    for(const Ball& ball : Balls)
+        {
+            DrawText(
+                TextFormat("%d;%d", static_cast<int>(ball.Grid.y), static_cast<int>(ball.Grid.x)),
+                ball.pos.x,
+                ball.pos.y,
+                10,
+                BLACK
+            );
+        }
+}
+
 // Mostra informacoes da simulacao na tela.
 void DrawScene(int FPS)
 {
@@ -312,31 +333,37 @@ void DrawScene(int FPS)
     DrawText(TextFormat("FPS: %i",FPS), 10,10,20, BLACK);
     DrawText(TextFormat("Objetos: %i",static_cast<int>(Balls.size())),110,10,20,BLACK);
     DrawText(TextFormat("Config: %s", Config==true ? "GRID" : "ALL"),10,30,20,BLACK);
+    DrawText(TextFormat("CreateMode: %s", CreateMode==true ? "Quant" : "fps60"),150,30,20,BLACK);
 }
 
 // Opcionalmente cria uma bola quando a taxa de quadros passa de 60.
 void CreateBall60(int FPS)
 {
-    if(FPS>60)
+    if(FPS>62)
     {
         CreateBalls(1,0);
     }
 }
 
-// Controles visuais de depuracao: 1 mostra a grade e 3 as coordenadas.
+// Controles visuais e de depuracao ligados a teclas do teclado.
 void DebugRenders()
 {
-    static bool toggle1 = false;
-    static bool toggle2 = false;
-    static bool toggle3 = false;
+    // Estados persistentes usados para ligar e desligar visualizacoes.
+    static bool showGrid = false;
+    static bool showGridPosition = false;
 
-    if(IsKeyPressed(KEY_ONE)) toggle1 = !toggle1;
-    if(IsKeyPressed(KEY_TWO)) toggle2 = !toggle2;
-    if(IsKeyPressed(KEY_THREE)) toggle3 = !toggle3;
+    if(IsKeyPressed(KEY_ONE)) showGrid = !showGrid;
+    if(IsKeyPressed(KEY_TWO)) CreateMode = !CreateMode;
+    if(IsKeyPressed(KEY_THREE)) showGridPosition = !showGridPosition;
 
-    if(toggle1) DrawGrid();
-    //if(toggle2) 
-    if(toggle3){for(const Ball& ball : Balls){DrawText(TextFormat("%d;%d",static_cast<int>(ball.Grid.y),static_cast<int>(ball.Grid.x)),ball.pos.x,ball.pos.y,10,BLACK);}}
+    if(showGrid) DrawGrid();
+    if(showGridPosition) SHowGridPos;
+
+    // Z limpa as bolas, X cria 250 bolas e C alterna o metodo de colisao.
+    if(IsKeyPressed(KEY_Z)) {Balls.clear(); ID=0;}
+    if(IsKeyPressed(KEY_X)) CreateBalls(250,0);
+    if(IsKeyPressed(KEY_C)) Config=!Config;
+    
 }
 
 // Inicializa a janela e executa atualizacao, entrada e desenho a cada quadro.
@@ -345,23 +372,19 @@ int main()
     InitWindow(ScreenX,ScreenY,"fisica bolistica");
 
     CreateBalls(Quant,0);
-
+    
     while(!WindowShouldClose())
     {
         int FPS = GetFPS();
         float DT = GetFrameTime();
         UpdatePhysicsSubSteps(DT,5);
+        
+        if(!CreateMode) CreateBall60(FPS);
 
-        //CreateBall60(FPS);
-
-        // ESPACO cria uma bola no mouse; ENTER alterna o metodo de colisao.
-        if(IsKeyPressed(KEY_SPACE))
+        // Clique esquerdo cria uma bola na posicao do mouse.
+        if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
         {
             CreateBalls(1,1);
-        }
-        if(IsKeyPressed(KEY_ENTER))
-        {
-            Config==true ? Config=false :Config=true;
         }
 
         BeginDrawing();

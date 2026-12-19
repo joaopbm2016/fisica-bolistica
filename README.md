@@ -1,97 +1,95 @@
-# Física Bolística
+# Fisica Bolistica
 
-Simulação de bolas em C++ usando [raylib](https://www.raylib.com/).
+Simulacao de bolas em C++ usando [raylib](https://www.raylib.com/). O projeto
+combina gravidade, limites da tela, colisao entre bolas e uma grade espacial
+para limitar quais pares precisam ser analisados.
 
-Este guia explica como compilar e executar o projeto em Linux sem instalar o
-raylib globalmente e sem usar `sudo`. O raylib será compilado dentro da sua
-pasta pessoal.
+## Requisitos no Windows
 
-## Requisitos
+Este projeto foi preparado para o ambiente MSYS2 com o compilador UCRT64:
 
-O computador precisa ter:
-
-- `g++` (compilador C++)
+- `g++`
 - `make`
-- Dependências de desenvolvimento para gráficos e janelas do Linux, como
-  OpenGL e X11
+- `pkg-config`
+- raylib instalada no ambiente UCRT64
 
-Confira se `g++` e `make` estão disponíveis:
+Confirme os programas:
 
-```bash
+```powershell
 g++ --version
 make --version
+pkg-config --modversion raylib
 ```
 
-Se algum comando não for encontrado, ou se faltarem headers/bibliotecas do
-Linux, será necessário pedir a instalação das dependências ao administrador.
-Baixar o código do raylib manualmente não substitui essas dependências.
+## Compilar e executar
 
-## 1. Baixar os arquivos
+No terminal aberto na pasta do projeto:
 
-1. No GitHub deste projeto, clique em **Code > Download ZIP** e extraia o
-   arquivo.
-2. Na [página oficial de releases do raylib](https://github.com/raysan5/raylib/releases),
-   baixe o ZIP do código-fonte de uma versão estável e extraia-o também.
-
-Os comandos abaixo usam como exemplo estas pastas:
-
-- Projeto: `~/Downloads/fisicaBolistica`
-- raylib: `~/Downloads/raylib-5.5`
-
-Se os nomes ou locais forem diferentes, ajuste os caminhos nos comandos.
-
-## 2. Compilar o raylib localmente
-
-Abra um terminal e entre na pasta `src` do raylib:
-
-```bash
-cd "$HOME/Downloads/raylib-5.5/src"
-make PLATFORM=PLATFORM_DESKTOP
+```powershell
+make
+make run
 ```
 
-Esse comando cria a biblioteca estática `libraylib.a` dentro da pasta `src`.
-Não execute `make install`: a biblioteca será usada diretamente desse local.
+O Makefile gera o executavel `wind.exe` e o executa. Tambem e possivel compilar
+diretamente:
 
-## 3. Compilar o projeto
-
-Entre na pasta do projeto:
-
-```bash
-cd "$HOME/Downloads/fisicaBolistica"
+```powershell
+g++ -std=c++17 -Wall -Wextra -pedantic main.c++ -o wind.exe -lraylib
+.\wind.exe
 ```
 
-Compile o executável:
+Se `make` nao estiver disponivel no PowerShell, use os comandos `g++` e execute
+`.\wind.exe` diretamente.
 
-```bash
-g++ -std=c++17 -Wall -Wextra -pedantic \
-  -I"$HOME/Downloads/raylib-5.5/src" \
-  main.c++ "$HOME/Downloads/raylib-5.5/src/libraylib.a" \
-  -lGL -lm -lpthread -ldl -lrt \
-  -lX11 -lXrandr -lXi -lXcursor -lXinerama \
-  -o wind
+## Controles
+
+- **Clique esquerdo:** cria uma bola na posicao do mouse.
+- **1:** mostra ou esconde as linhas da grade.
+- **2:** alterna entre criacao inicial em quantidade e criacao continua por FPS.
+- **3:** mostra ou esconde as coordenadas `y;x` da grade em cada bola.
+- **C:** alterna entre colisao pela grade e colisao entre todos os pares.
+- **Z:** remove todas as bolas e reinicia o contador de IDs.
+- **X:** cria 250 bolas em posicoes aleatorias.
+
+A tela mostra o numero de bolas, o metodo de colisao ativo e o modo de criacao.
+
+## Estrutura principal
+
+- `Balls`: vetor que contem todas as bolas.
+- `Ball`: classe com posicao, velocidade, aceleracao, raio, cor, ID e celula da grade.
+- `BallGrid[y][x]`: vetor tridimensional usado como grade; cada celula guarda os IDs das bolas presentes nela.
+- `UpdatePhysicsSubSteps`: divide o tempo de quadro em subpassos.
+- `UpdatePhysics`: atualiza movimento, limites e posicao na grade.
+- `checkGridPos`: transforma a posicao da tela em coordenadas de celula.
+- `checkColisionGrid`: verifica colisoes nas celulas vizinhas.
+- `checkColisonAll`: verifica todas as combinacoes de pares, usado como modo comparativo.
+- `DebugRenders`: controla desenhos e comandos de depuracao por teclado.
+
+## Metodo de colisao
+
+No modo `GRID`, cada bola e registrada em `BallGrid[y][x]` e suas colisoes sao
+procuradas apenas nas nove celulas ao redor. No modo `ALL`, todas as bolas sao
+comparadas entre si por pares, sem utilizar a grade.
+
+Os indices negativos ou maiores que a grade sao ignorados antes do acesso ao
+vetor. A grade e limpa a cada subpasso e reconstruida depois da atualizacao das
+posicoes.
+
+## Arquivos
+
+- `main.c++`: implementacao da simulacao.
+- `Makefile`: compilacao e execucao no ambiente configurado.
+- `wind.exe`: executavel gerado no Windows.
+- `RELATORIO_PROJETO.txt`: descricao geral anterior do projeto.
+
+## Diagnostico de compilacao
+
+No MSYS2, use:
+
+```powershell
+pkg-config --cflags raylib
+pkg-config --libs raylib
 ```
 
-O arquivo executável `wind` será criado na pasta do projeto.
-
-## 4. Executar
-
-Ainda na pasta do projeto, rode:
-
-```bash
-./wind
-```
-
-## Problemas comuns
-
-- **`g++` ou `make`: comando não encontrado** — falta o compilador ou a
-  ferramenta de build. Peça ao administrador para instalá-los.
-- **Header como `X11/Xlib.h`, `GL/gl.h` ou `alsa/asoundlib.h` não encontrado**
-  — faltam dependências de desenvolvimento do sistema. Peça ao administrador
-  que instale as dependências apropriadas para a distribuição Linux.
-- **`cannot find -lGL`, `-lX11` ou outra biblioteca** — falta uma biblioteca
-  de desenvolvimento ou o respectivo linker não consegue encontrá-la.
-- **O caminho `raylib-5.5` não existe** — substitua-o pelo nome e local da
-  pasta que foi extraída do ZIP do raylib.
-
-Consulte também o guia oficial de compilação do
-[raylib para GNU/Linux](https://github.com/raysan5/raylib/wiki/Working-on-GNU-Linux).
+Se os arquivos da raylib nao forem encontrados, confira a instalacao no ambiente
+UCRT64 e execute o terminal do MSYS2 UCRT64 antes de compilar.
