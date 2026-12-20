@@ -1,19 +1,17 @@
 # Fisica Bolistica
 
-Simulacao de bolas em C++ usando [raylib](https://www.raylib.com/). O projeto
-combina gravidade, limites da tela, colisao entre bolas e uma grade espacial
-para limitar quais pares precisam ser analisados.
+Simulacao de bolas em C++ com [raylib](https://www.raylib.com/). O programa aplica gravidade, colisao com as paredes e colisao entre bolas. A deteccao pode usar uma grade espacial ou testar todos os pares.
 
-## Requisitos no Windows
+## Requisitos
 
-Este projeto foi preparado para o ambiente MSYS2 com o compilador UCRT64:
+O projeto esta configurado para Windows com MSYS2 UCRT64:
 
 - `g++`
 - `make`
 - `pkg-config`
 - raylib instalada no ambiente UCRT64
 
-Confirme os programas:
+Verifique se os comandos e a biblioteca estao disponiveis:
 
 ```powershell
 g++ --version
@@ -23,73 +21,59 @@ pkg-config --modversion raylib
 
 ## Compilar e executar
 
-No terminal aberto na pasta do projeto:
+Abra o terminal MSYS2 UCRT64 na pasta do projeto e execute:
 
-```powershell
+```bash
 make
 make run
 ```
 
-O Makefile gera o executavel `wind.exe` e o executa. Tambem e possivel compilar
-diretamente:
+O alvo `make` cria `wind.exe`; `make run` executa esse arquivo. Tambem e possivel compilar diretamente:
+
+```bash
+g++ -std=c++17 -Wall -Wextra -pedantic $(pkg-config --cflags raylib) main.c++ -o wind.exe $(pkg-config --libs raylib)
+./wind.exe
+```
+
+No PowerShell, o executavel pode ser iniciado com:
 
 ```powershell
-g++ -std=c++17 -Wall -Wextra -pedantic main.c++ -o wind.exe -lraylib
 .\wind.exe
 ```
 
-Se `make` nao estiver disponivel no PowerShell, use os comandos `g++` e execute
-`.\wind.exe` diretamente.
+Se `make` ou `pkg-config` nao forem reconhecidos, use o terminal MSYS2 UCRT64 e confira se o pacote de desenvolvimento da raylib esta instalado nesse ambiente.
 
 ## Controles
 
-- **Clique esquerdo:** cria uma bola na posicao do mouse.
+- **Clique esquerdo:** cria bolas na posicao do mouse.
 - **1:** mostra ou esconde as linhas da grade.
-- **2:** alterna entre criacao inicial em quantidade e criacao continua por FPS.
-- **3:** mostra ou esconde as coordenadas `y;x` da grade em cada bola.
-- **C:** alterna entre colisao pela grade e colisao entre todos os pares.
+- **2:** alterna a criacao automatica por FPS. Quando ativa, uma leva e criada se o FPS passar de 62.
+- **3:** mostra ou esconde as coordenadas da celula sobre cada bola, no formato `y;x`.
+- **4:** alterna o efeito do movimento do mouse nas bolas proximas.
+- **5:** alterna a atracao das bolas proximas em direcao ao mouse.
+- **C:** alterna entre colisao por grade (`GRID`) e verificacao de todos os pares (`ALL`).
 - **Z:** remove todas as bolas e reinicia o contador de IDs.
-- **X:** cria 250 bolas em posicoes aleatorias.
+- **X:** cria uma leva de bolas em posicoes aleatorias.
 
-A tela mostra o numero de bolas, o metodo de colisao ativo e o modo de criacao.
+A simulacao comeca com `Quant` definido como 250. A funcao `CreateBalls` usa um limite inclusivo (`i <= quant`), portanto cada chamada cria uma bola a mais que o argumento: a inicializacao e a tecla X criam 251 bolas; o clique do mouse e cada chamada do modo automatico criam duas. Isso descreve o comportamento atual do codigo.
 
-## Estrutura principal
+## Como o codigo esta organizado
 
-- `Balls`: vetor que contem todas as bolas.
-- `Ball`: classe com posicao, velocidade, aceleracao, raio, cor, ID e celula da grade.
-- `BallGrid[y][x]`: vetor tridimensional usado como grade; cada celula guarda os IDs das bolas presentes nela.
-- `UpdatePhysicsSubSteps`: divide o tempo de quadro em subpassos.
-- `UpdatePhysics`: atualiza movimento, limites e posicao na grade.
-- `checkGridPos`: transforma a posicao da tela em coordenadas de celula.
-- `checkColisionGrid`: verifica colisoes nas celulas vizinhas.
-- `checkColisonAll`: verifica todas as combinacoes de pares, usado como modo comparativo.
-- `DebugRenders`: controla desenhos e comandos de depuracao por teclado.
+- `Ball` guarda ID, posicao, velocidade, aceleracao, raio, cor e coordenadas da grade.
+- `Balls` e o vetor com todas as bolas.
+- `BallGrid[y][x]` guarda, em cada celula, os indices das bolas que ocupam aquela regiao.
+- `checkGridPos` converte a posicao da tela em coordenadas da grade e registra o indice.
+- `checkColisionGrid` procura colisores na celula atual e nas oito vizinhas.
+- `checkColisonAll` verifica todos os pares e serve como alternativa de comparacao.
+- `UpdatePhysics` avanca a simulacao, aplica os limites da tela e atualiza as colisoes.
+- `UpdatePhysicsSubSteps` divide cada quadro em cinco passos menores.
+- `DebugRenders` trata os controles de teclado e as visualizacoes auxiliares.
 
-## Metodo de colisao
-
-No modo `GRID`, cada bola e registrada em `BallGrid[y][x]` e suas colisoes sao
-procuradas apenas nas nove celulas ao redor. No modo `ALL`, todas as bolas sao
-comparadas entre si por pares, sem utilizar a grade.
-
-Os indices negativos ou maiores que a grade sao ignorados antes do acesso ao
-vetor. A grade e limpa a cada subpasso e reconstruida depois da atualizacao das
-posicoes.
+A grade e limpa e reconstruida em cada subpasso. Coordenadas de celulas vizinhas fora dos limites sao ignoradas antes do acesso ao vetor.
 
 ## Arquivos
 
-- `main.c++`: implementacao da simulacao.
-- `Makefile`: compilacao e execucao no ambiente configurado.
-- `wind.exe`: executavel gerado no Windows.
-- `RELATORIO_PROJETO.txt`: descricao geral anterior do projeto.
-
-## Diagnostico de compilacao
-
-No MSYS2, use:
-
-```powershell
-pkg-config --cflags raylib
-pkg-config --libs raylib
-```
-
-Se os arquivos da raylib nao forem encontrados, confira a instalacao no ambiente
-UCRT64 e execute o terminal do MSYS2 UCRT64 antes de compilar.
+- `main.c++`: codigo da simulacao.
+- `Makefile`: comandos de compilacao e execucao.
+- `RELATORIO_PROJETO.txt`: relatorio de contexto do projeto.
+- `wind.exe`: executavel gerado pela compilacao.

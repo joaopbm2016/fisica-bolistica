@@ -14,7 +14,7 @@ using namespace std;
 int offsetX = 50;
 int offsetY = 10;
 
-// Parametros fisicos e tamanho das celulas da grade.
+// Gravidade, limite inferior, amortecimento nas paredes e tamanho das celulas.
 const float Gravity = 100;
 const float Floor = ScreenY-offsetY;
 const float Fricton = 0.5;
@@ -24,10 +24,15 @@ const float GridTam = 20;
 const int quantGridX = ceil((ScreenX-2*offsetX)/GridTam);
 const int quantGridY = ceil((ScreenY-2*offsetY)/GridTam);
 
-// true usa a grade para procurar colisores; false testa todos os pares.
-bool Config = 1; //1 = usando Grid : 0 = teste todas 
+float MouseRadius = 100;
 
-bool CreateMode = 1; // 1 = criar Quant de bolas; 0 = criar ate 60 fps
+// Seleciona o algoritmo de colisao: grade espacial ou todos os pares.
+bool Config = 1;
+
+// Controla a criacao automatica e as interacoes das bolas com o mouse.
+bool CreateMode = 1;
+bool MoveComMouse = 0;
+bool AcumuleNoMouse = 0;
 
 // Guarda os dados de movimento e desenho de uma bola.
 class Ball
@@ -56,20 +61,20 @@ class Ball
     }
 };
 
-// Balls guarda as bolas; BallGrid[y][x] guarda seus IDs por celula.
+// Balls guarda as bolas; cada celula de BallGrid[y][x] guarda seus indices.
 vector<Ball> Balls;
 vector<vector<vector<size_t>>> BallGrid(quantGridY, vector<vector<size_t>>(quantGridX));
 
 static size_t ID=0;
 
-// Cria bolas aleatorias ou na posicao atual do mouse.
+// Cria bolas aleatorias ou na posicao do mouse. O limite inclusivo gera quant + 1 bolas.
 void CreateBalls(int quant, int createMouse)
 {
     for(int i=0;i<=quant;i++)
     {
         float x;
         float y;
-        float radius = GetRandomValue(5,10);//5;
+        float radius = GetRandomValue(5,10);
         if(createMouse==1)
         {
             x = GetMouseX();
@@ -209,11 +214,43 @@ void checkGridPos(Ball& ball)
     BallGrid[gridY][gridX].push_back(ball.ID);
 }
 
-// Atualiza movimento, limites da tela e posicao de cada bola na grade.
+// Desenha a area de influencia do mouse e retorna sua velocidade aproximada.
+Vector2 MoveBalls()
+{
+    if(MoveComMouse) DrawCircleLinesEx(GetMousePosition(), MouseRadius, 5, GRAY);
+
+    Vector2 DeltaMouse = GetMouseDelta();
+    Vector2 Vel = DeltaMouse/GetFrameTime();
+    return Vel;
+}
+
+// Atualiza interacoes com o mouse, movimento, paredes e celulas da grade.
 void UpdatePhysics(float dt)
 {
+    Vector2 MouseVel = {0,0};
+
+    if(MoveComMouse) MouseVel = MoveBalls();
+    if(AcumuleNoMouse) DrawCircleLinesEx(GetMousePosition(), MouseRadius, 5, DARKGRAY);        
+    
+    
+
     for(Ball& ball : Balls)
     {
+
+        if(Vector2Distance(ball.pos,GetMousePosition()) <= MouseRadius && MoveComMouse)
+        {
+            ball.vel += MouseVel * dt;
+        }
+
+        if(Vector2Distance(ball.pos,GetMousePosition()) <= MouseRadius && AcumuleNoMouse)
+        {
+            
+            Vector2 MousePos = GetMousePosition();
+            Vector2 Distance = MousePos - ball.pos;
+
+            ball.vel += Distance * dt * 15;
+        }
+
         ball.acel.y=Gravity;
 
         ball.vel.x+=ball.acel.x * dt;
@@ -336,16 +373,15 @@ void DrawScene(int FPS)
     DrawText(TextFormat("CreateMode: %s", CreateMode==true ? "Quant" : "fps60"),150,30,20,BLACK);
 }
 
-// Opcionalmente cria uma bola quando a taxa de quadros passa de 60.
+// No modo automatico, cria bolas quando a taxa de quadros passa de 62 FPS.
 void CreateBall60(int FPS)
 {
-    if(FPS>62)
-    {
-        CreateBalls(1,0);
-    }
+    if(FPS>62) CreateBalls(1,0);
 }
 
-// Controles visuais e de depuracao ligados a teclas do teclado.
+
+
+// Teclas 1/3 mostram a grade e coordenadas; 2/4/5 alternam modos de interacao.
 void DebugRenders()
 {
     // Estados persistentes usados para ligar e desligar visualizacoes.
@@ -355,14 +391,18 @@ void DebugRenders()
     if(IsKeyPressed(KEY_ONE)) showGrid = !showGrid;
     if(IsKeyPressed(KEY_TWO)) CreateMode = !CreateMode;
     if(IsKeyPressed(KEY_THREE)) showGridPosition = !showGridPosition;
+    if(IsKeyPressed(KEY_FOUR)) MoveComMouse = !MoveComMouse;
+    if(IsKeyPressed(KEY_FIVE)) AcumuleNoMouse = !AcumuleNoMouse;
 
     if(showGrid) DrawGrid();
-    if(showGridPosition) SHowGridPos;
+    if(showGridPosition) SHowGridPos();
 
-    // Z limpa as bolas, X cria 250 bolas e C alterna o metodo de colisao.
+    // Z limpa as bolas, X cria uma leva aleatoria e C alterna o metodo de colisao.
     if(IsKeyPressed(KEY_Z)) {Balls.clear(); ID=0;}
     if(IsKeyPressed(KEY_X)) CreateBalls(250,0);
     if(IsKeyPressed(KEY_C)) Config=!Config;
+
+    MoveBalls();
     
 }
 
@@ -382,10 +422,7 @@ int main()
         if(!CreateMode) CreateBall60(FPS);
 
         // Clique esquerdo cria uma bola na posicao do mouse.
-        if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
-        {
-            CreateBalls(1,1);
-        }
+        if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) CreateBalls(1,1);
 
         BeginDrawing();
         ClearBackground(WHITE);
