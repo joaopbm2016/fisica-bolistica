@@ -5,8 +5,8 @@
 
 #define Quant 250
 
-#define ScreenX 800
-#define ScreenY 450
+#define ScreenX 800//1600
+#define ScreenY 450//900
 
 using namespace std;
 
@@ -19,6 +19,8 @@ const float Gravity = 100;
 const float Floor = ScreenY-offsetY;
 const float Fricton = 0.5;
 const float GridTam = 20;
+
+const size_t MaxBalls = 1000;
 
 // Quantidade de celulas da grade nos eixos X e Y.
 const int quantGridX = ceil((ScreenX-2*offsetX)/GridTam);
@@ -70,8 +72,9 @@ static size_t ID=0;
 // Cria bolas aleatorias ou na posicao do mouse. O limite inclusivo gera quant + 1 bolas.
 void CreateBalls(int quant, int createMouse)
 {
-    for(int i=0;i<=quant;i++)
+    for(int i=0;i<quant;i++)
     {
+        if(Balls.size()>=MaxBalls && CreateMode) break;
         float x;
         float y;
         float radius = GetRandomValue(5,10);
@@ -82,7 +85,7 @@ void CreateBalls(int quant, int createMouse)
         }else
         {
             x = GetRandomValue(offsetX,ScreenX-offsetX-radius);
-            y = GetRandomValue(offsetY,Floor-radius); 
+            y = GetRandomValue(offsetY,offsetY+100); 
         }
         float velx = GetRandomValue(-150,150);
         float vely = 0;
@@ -96,6 +99,7 @@ void CreateBalls(int quant, int createMouse)
 void resolveColision(Ball &obj1,Ball &obj2,float dx,float dy,float dist,float radius)
 {
     // Vetor normal entre os centros das duas bolas.
+    dist = sqrt(dist);
     float nx = dx / dist;
     float ny = dy / dist;
 
@@ -106,10 +110,17 @@ void resolveColision(Ball &obj1,Ball &obj2,float dx,float dy,float dist,float ra
     // Produto escalar usado para decidir o sentido do impulso.
     float dot = (dsx * nx) + (dsy * ny);
     
-    if(dot>=0)
+     if(dist < radius && dist > 0)
     {
-        return;
+        float overlap = radius - dist;
+        obj1.pos.x += nx * overlap *0.5;
+        obj1.pos.y += ny * overlap *0.5;
+
+        obj2.pos.x -= nx * overlap *0.5;
+        obj2.pos.y -= ny * overlap *0.5;
     }
+    
+    if(dot>=0) return;
     
     float impulso = -(1.0f + Fricton) * dot;
     impulso /= 2.0f;
@@ -120,16 +131,8 @@ void resolveColision(Ball &obj1,Ball &obj2,float dx,float dy,float dist,float ra
     obj2.vel.x -= impulso * nx;
     obj2.vel.y -= impulso * ny;
     
-    if(dist < radius && dist > 0)
-    {
-        float overlap = radius - dist;
-        obj1.pos.x += nx * overlap *0.5;
-        obj1.pos.y += ny * overlap *0.5;
+   
 
-        obj2.pos.x -= nx * overlap *0.5;
-        obj2.pos.y -= ny * overlap *0.5;
-    }
-    
 }
 
 // Verifica a distancia entre duas bolas e resolve a colisao se houver contato.
@@ -142,10 +145,10 @@ void CheckColision(Ball &obj1,Ball &obj2)
 
     float dx = obj1.pos.x-obj2.pos.x;
     float dy = obj1.pos.y-obj2.pos.y;
-    float dist = sqrt((dx)*(dx)+(dy)*(dy));
+    float dist = (dx)*(dx)+(dy)*(dy);
     float radius = obj1.radius+obj2.radius;
 
-    if(dist<radius&&dist>0)
+    if(dist<radius*radius &&dist>0)
     {
         resolveColision(obj1,obj2,dx,dy,dist,radius);
     }
@@ -153,8 +156,11 @@ void CheckColision(Ball &obj1,Ball &obj2)
 
 
 // Procura possiveis colisores na celula da bola e nas celulas vizinhas.
-void checkColisionGrid(Ball& ball1)
+void checkColisionGrid(size_t ballIndex)
 {
+
+    Ball& ball1 = Balls[ballIndex];
+
     for(int dx=-1;dx<=1;dx++)
     {
         for(int dy=-1;dy<=1;dy++)
@@ -171,10 +177,10 @@ void checkColisionGrid(Ball& ball1)
 
             const vector<size_t>& encontrados = BallGrid[gridY][gridX];
             
-            for(size_t i : encontrados)
+            for(size_t otherIndex : encontrados)
             {
-                Ball &ball2 = Balls[i];
-                CheckColision(ball1,ball2);
+                //if (otherIndex <= ballIndex) continue;
+                CheckColision(ball1,Balls[otherIndex]);
             }
         }
     }
@@ -193,7 +199,7 @@ void checkColisonAll()
 }
 
 // Converte a posicao da tela em coordenadas de celula e registra o ID.
-void checkGridPos(Ball& ball)
+void checkGridPos(Ball& ball, size_t ballIndex)
 {
 
     float relativeX = ball.pos.x-offsetX;
@@ -211,7 +217,7 @@ void checkGridPos(Ball& ball)
         return;
     }
 
-    BallGrid[gridY][gridX].push_back(ball.ID);
+    BallGrid[gridY][gridX].push_back(ballIndex);
 }
 
 // Desenha a area de influencia do mouse e retorna sua velocidade aproximada.
@@ -228,24 +234,28 @@ Vector2 MoveBalls()
 void UpdatePhysics(float dt)
 {
     Vector2 MouseVel = {0,0};
+    Vector2 MousePos = GetMousePosition();
 
     if(MoveComMouse) MouseVel = MoveBalls();
-    if(AcumuleNoMouse) DrawCircleLinesEx(GetMousePosition(), MouseRadius, 5, DARKGRAY);        
+    if(AcumuleNoMouse) DrawCircleLinesEx(MousePos, MouseRadius, 5, DARKGRAY);        
     
     
 
     for(Ball& ball : Balls)
     {
 
-        if(Vector2Distance(ball.pos,GetMousePosition()) <= MouseRadius && MoveComMouse)
+        size_t index;
+
+        float DistToMouse = Vector2DistanceSqr(ball.pos,MousePos);
+
+        if(DistToMouse <= MouseRadius * MouseRadius && MoveComMouse)
         {
             ball.vel += MouseVel * dt;
         }
 
-        if(Vector2Distance(ball.pos,GetMousePosition()) <= MouseRadius && AcumuleNoMouse)
+        if(DistToMouse <= MouseRadius * MouseRadius && AcumuleNoMouse)
         {
             
-            Vector2 MousePos = GetMousePosition();
             Vector2 Distance = MousePos - ball.pos;
 
             ball.vel += Distance * dt * 15;
@@ -281,13 +291,14 @@ void UpdatePhysics(float dt)
             ball.vel.y=(ball.vel.y*-1)*Fricton;
         }
 
-        checkGridPos(ball);
+        index = &ball - &Balls[0];
+        checkGridPos(ball, index);
     }
 
     // Escolhe entre a busca otimizada pela grade e o teste de todos os pares.
     if(Config == true)
     {
-        for(Ball &obj : Balls){ checkColisionGrid(obj); }
+        for(size_t i=0; i<Balls.size();i++){ checkColisionGrid(i); }
     }else{
         checkColisonAll();
     }
@@ -311,6 +322,8 @@ void UpdatePhysicsSubSteps(float dt, int subSteps)
 {
     float Subdt = dt/float(subSteps);
     
+    //CleanBallGrid();
+    //for (auto &ball : Balls) {size_t index = &ball - &Balls[0]; checkGridPos(ball, index);}
     for(int i = subSteps;i--;)
     {
         CleanBallGrid();

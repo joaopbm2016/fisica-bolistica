@@ -1,6 +1,6 @@
 # Fisica Bolistica
 
-Simulacao de bolas em C++ com [raylib](https://www.raylib.com/). O programa aplica gravidade, colisao com as paredes e colisao entre bolas. A deteccao pode usar uma grade espacial ou testar todos os pares.
+Simulacao de bolas em C++ usando [raylib](https://www.raylib.com/). O programa combina gravidade, limites da janela, colisao entre bolas e uma grade espacial para comparar dois metodos de deteccao.
 
 ## Requisitos
 
@@ -55,25 +55,31 @@ Se `make` ou `pkg-config` nao forem reconhecidos, use o terminal MSYS2 UCRT64 e 
 - **Z:** remove todas as bolas e reinicia o contador de IDs.
 - **X:** cria uma leva de bolas em posicoes aleatorias.
 
-A simulacao comeca com `Quant` definido como 250. A funcao `CreateBalls` usa um limite inclusivo (`i <= quant`), portanto cada chamada cria uma bola a mais que o argumento: a inicializacao e a tecla X criam 251 bolas; o clique do mouse e cada chamada do modo automatico criam duas. Isso descreve o comportamento atual do codigo.
+A simulacao comeca com `Quant` definido como 250. `CreateBalls` usa `i < quant`, portanto o argumento define exatamente a quantidade criada.
+
+No modo automatico, `CreateBall60` cria uma bola por quadro enquanto o FPS estiver acima de 62. `MaxBalls` esta definido como 1000, mas a verificacao atual dentro de `CreateBalls` depende de `CreateMode` e nao limita separadamente o modo automatico.
 
 ## Como o codigo esta organizado
 
 - `Ball` guarda ID, posicao, velocidade, aceleracao, raio, cor e coordenadas da grade.
-- `Balls` e o vetor com todas as bolas.
-- `BallGrid[y][x]` guarda, em cada celula, os indices das bolas que ocupam aquela regiao.
+- `Balls` e o vetor principal com todas as bolas.
+- `BallGrid[y][x]` guarda, em cada celula, indices de `Balls`.
 - `checkGridPos` converte a posicao da tela em coordenadas da grade e registra o indice.
-- `checkColisionGrid` procura colisores na celula atual e nas oito vizinhas.
-- `checkColisonAll` verifica todos os pares e serve como alternativa de comparacao.
-- `UpdatePhysics` avanca a simulacao, aplica os limites da tela e atualiza as colisoes.
-- `UpdatePhysicsSubSteps` divide cada quadro em cinco passos menores.
-- `DebugRenders` trata os controles de teclado e as visualizacoes auxiliares.
+- `checkColisionGrid` procura candidatos na celula atual e nas oito vizinhas.
+- `checkColisonAll` compara todos os pares sem usar a grade.
+- `resolveColision` calcula a normal, corrige sobreposicao e aplica o impulso.
+- `UpdatePhysics` atualiza mouse, movimento, limites da tela e posicao na grade.
+- `UpdatePhysicsSubSteps` divide cada quadro em cinco subpassos.
+- `CleanBallGrid` limpa todas as celulas antes de reconstruir a grade.
+- `DebugRenders` controla desenhos e comandos de depuracao.
 
-A grade e limpa e reconstruida em cada subpasso. Coordenadas de celulas vizinhas fora dos limites sao ignoradas antes do acesso ao vetor.
+
+No modo `GRID`, a grade e limpa e reconstruida em cada subpasso. A busca atual encontra outra bola nas duas direcoes.
+
+No modo `ALL`, todos os pares possiveis são testado
 
 ## Arquivos
 
 - `main.c++`: codigo da simulacao.
 - `Makefile`: comandos de compilacao e execucao.
-- `RELATORIO_PROJETO.txt`: relatorio de contexto do projeto.
 - `wind.exe`: executavel gerado pela compilacao.
