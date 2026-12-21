@@ -5,8 +5,8 @@
 
 #define Quant 250
 
-#define ScreenX 800//1600
-#define ScreenY 450//900
+#define ScreenX 1000
+#define ScreenY 900
 
 using namespace std;
 
@@ -17,8 +17,9 @@ int offsetY = 10;
 // Gravidade, limite inferior, amortecimento nas paredes e tamanho das celulas.
 const float Gravity = 100;
 const float Floor = ScreenY-offsetY;
-const float Fricton = 0.5;
-const float GridTam = 20;
+const float Fricton = 0.7;
+const float GridTam = 8;
+const Color MenuColor = WHITE;
 
 const size_t MaxBalls = 1000;
 
@@ -77,7 +78,7 @@ void CreateBalls(int quant, int createMouse)
         if(Balls.size()>=MaxBalls && CreateMode) break;
         float x;
         float y;
-        float radius = GetRandomValue(5,10);
+        float radius = 4;//GetRandomValue(5,10);
         if(createMouse==1)
         {
             x = GetMouseX();
@@ -336,11 +337,16 @@ void DrawCircleInScreen()
 {
     for(const Ball& ball : Balls)
     {
+        
+        int azul = min(int(Vector2Length(ball.vel)),255);
+        Color azulAgua = {0,0,255,255};
+        azulAgua.g = azul;
+        azulAgua.r = azul;
         DrawCircle(
             static_cast<int>(ball.pos.x),
             static_cast<int>(ball.pos.y),
             ball.radius,
-            ball.color
+            azulAgua
         );
 
     }
@@ -357,7 +363,7 @@ void DrawGrid()
     {
         for(int j = 0;j<=quantGridY;j++)
         {
-            DrawRectangleLines((i*GridTam)+offsetX,(j*GridTam)+offsetY,GridTam,GridTam,BLACK);
+            DrawRectangleLines((i*GridTam)+offsetX,(j*GridTam)+offsetY,GridTam,GridTam,MenuColor);
         }
     }
 }
@@ -371,7 +377,7 @@ void SHowGridPos()
                 ball.pos.x,
                 ball.pos.y,
                 10,
-                BLACK
+                MenuColor
             );
         }
 }
@@ -380,10 +386,10 @@ void SHowGridPos()
 void DrawScene(int FPS)
 {
     DrawRectangle(0,static_cast<int>(Floor),ScreenX,ScreenY-static_cast<int>(Floor),DARKGRAY);
-    DrawText(TextFormat("FPS: %i",FPS), 10,10,20, BLACK);
-    DrawText(TextFormat("Objetos: %i",static_cast<int>(Balls.size())),110,10,20,BLACK);
-    DrawText(TextFormat("Config: %s", Config==true ? "GRID" : "ALL"),10,30,20,BLACK);
-    DrawText(TextFormat("CreateMode: %s", CreateMode==true ? "Quant" : "fps60"),150,30,20,BLACK);
+    DrawText(TextFormat("FPS: %i",FPS), 10,10,20, MenuColor);
+    DrawText(TextFormat("Objetos: %i",static_cast<int>(Balls.size())),110,10,20,MenuColor);
+    DrawText(TextFormat("Config: %s", Config==true ? "GRID" : "ALL"),10,30,20,MenuColor);
+    DrawText(TextFormat("CreateMode: %s", CreateMode==true ? "Quant" : "fps60"),150,30,20,MenuColor);
 }
 
 // No modo automatico, cria bolas quando a taxa de quadros passa de 62 FPS.
@@ -438,7 +444,7 @@ int main()
         if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) CreateBalls(1,1);
 
         BeginDrawing();
-        ClearBackground(WHITE);
+        ClearBackground(BLACK);
         DrawCircleInScreen();
         DrawScene(FPS);
         DebugRenders();
