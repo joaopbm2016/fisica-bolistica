@@ -41,6 +41,16 @@ No PowerShell, o executavel pode ser iniciado com:
 .\wind.exe
 ```
 
+Para compilar e executar a versao experimental de fluido, use:
+
+```bash
+make fluid
+make run-fluid
+```
+
+Essa versao e independente: `main-fluid.c++` usa SPH para aproximar densidade, pressao e viscosidade, enquanto `main.c++` e o alvo padrao permanecem separados.
+A versao SPH inicia com 500 particulas e limita a simulacao a 1000 para manter o custo controlado.
+
 Se `make` ou `pkg-config` nao forem reconhecidos, use o terminal MSYS2 UCRT64 e confira se o pacote de desenvolvimento da raylib esta instalado nesse ambiente.
 
 ## Controles
@@ -55,7 +65,7 @@ Se `make` ou `pkg-config` nao forem reconhecidos, use o terminal MSYS2 UCRT64 e 
 - **Z:** remove todas as bolas e reinicia o contador de IDs.
 - **X:** cria uma leva de bolas em posicoes aleatorias.
 
-A simulacao comeca com `Quant` definido como 250. `CreateBalls` usa `i < quant`, portanto o argumento define exatamente a quantidade criada.
+A simulacao comeca com `Quant` definido como 900. `CreateBalls` usa `i < quant`, portanto o argumento define exatamente a quantidade criada.
 
 No modo automatico, `CreateBall60` cria uma bola por quadro enquanto o FPS estiver acima de 62. `MaxBalls` esta definido como 1000, mas a verificacao atual dentro de `CreateBalls` depende de `CreateMode` e nao limita separadamente o modo automatico.
 
@@ -81,5 +91,6 @@ No modo `ALL`, todos os pares possiveis são testado
 ## Arquivos
 
 - `main.c++`: codigo da simulacao.
+- `main-fluid.c++`: versao experimental com dinamica SPH.
 - `Makefile`: comandos de compilacao e execucao.
 - `wind.exe`: executavel gerado pela compilacao.

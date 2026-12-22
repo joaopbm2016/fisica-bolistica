@@ -3,7 +3,7 @@
 #include "raylib.h"
 #include "raymath.h"
 
-#define Quant 250
+#define Quant 900
 
 #define ScreenX 1000
 #define ScreenY 900
@@ -11,13 +11,13 @@
 using namespace std;
 
 // Margens da area onde as bolas podem se mover.
-int offsetX = 50;
+int offsetX = 250;
 int offsetY = 10;
 
 // Gravidade, limite inferior, amortecimento nas paredes e tamanho das celulas.
-const float Gravity = 100;
+const float Gravity = 450;
 const float Floor = ScreenY-offsetY;
-const float Fricton = 0.7;
+const float Fricton = 0.08;
 const float GridTam = 8;
 const Color MenuColor = WHITE;
 
